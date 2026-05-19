@@ -201,6 +201,18 @@ impl PpuState<Dmg> {
         (self.lcd_controls.get_by_age(1) | self.lcd_controls.get_by_age(0))
             .contains(LcdControl::BG_AND_WINDOW_ENABLE)
     }
+
+    pub fn get_bg_tile_map_address(&self) -> u16 {
+        if self
+            .lcd_controls
+            .get_by_age(1)
+            .contains(LcdControl::BG_TILE_MAP)
+        {
+            0x9c00
+        } else {
+            0x9800
+        }
+    }
 }
 
 impl PpuState<Cgb> {
@@ -212,6 +224,18 @@ impl PpuState<Cgb> {
         self.lcd_controls
             .get_by_age(2)
             .contains(LcdControl::BG_AND_WINDOW_ENABLE)
+    }
+
+    pub fn get_bg_tile_map_address(&self) -> u16 {
+        if self
+            .lcd_controls
+            .get_by_age(3)
+            .contains(LcdControl::BG_TILE_MAP)
+        {
+            0x9c00
+        } else {
+            0x9800
+        }
     }
 }
 
@@ -227,18 +251,6 @@ impl<M: Model> PpuState<M> {
         self.lcd_controls
             .get_by_age(1)
             .contains(LcdControl::OBJ_ENABLE)
-    }
-
-    pub fn get_bg_tile_map_address(&self) -> u16 {
-        if self
-            .lcd_controls
-            .get_by_age(1)
-            .contains(LcdControl::BG_TILE_MAP)
-        {
-            0x9c00
-        } else {
-            0x9800
-        }
     }
 
     pub fn is_signed_addressing(&self) -> bool {
