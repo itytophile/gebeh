@@ -122,13 +122,40 @@ impl<M: Model> Default for Ppu<M> {
 }
 
 #[derive(Clone)]
+struct DelayQueue<T, const N: usize> {
+    pub buffer: [T; N],
+}
+
+impl<T: Copy + Default, const N: usize> Default for DelayQueue<T, N> {
+    fn default() -> Self {
+        Self {
+            buffer: [Default::default(); N],
+        }
+    }
+}
+
+impl<T: Copy, const N: usize> DelayQueue<T, N> {
+    fn add(&mut self, new_value: T) {
+        self.buffer[0] = new_value;
+    }
+
+    fn get_by_age(&self, age: usize) -> T {
+        self.buffer[age]
+    }
+
+    fn tick(&mut self) {
+        let first_value = self.buffer[0];
+        self.buffer.rotate_right(1);
+        self.buffer[0] = first_value;
+    }
+}
+
+#[derive(Clone)]
 pub struct PpuState<M: Model> {
-    lcd_control: LcdControl,
     bgp: u8,
     // OR effect on bgp change
     old_bgp: u8,
-    old_lcd_control: LcdControl,
-    old_old_lcd_control: LcdControl,
+    lcd_controls: DelayQueue<LcdControl, 4>,
     scy: u8,
     scx: u8,
     wx: u8,
@@ -145,11 +172,9 @@ pub struct PpuState<M: Model> {
 impl<M: Model> Default for PpuState<M> {
     fn default() -> Self {
         Self {
-            lcd_control: Default::default(),
+            lcd_controls: Default::default(),
             bgp: Default::default(),
             old_bgp: Default::default(),
-            old_lcd_control: Default::default(),
-            old_old_lcd_control: Default::default(),
             scy: Default::default(),
             scx: Default::default(),
             wx: Default::default(),
@@ -173,7 +198,8 @@ impl PpuState<Dmg> {
     pub fn is_background_enabled(&self) -> bool {
         // there is a one dot delay when we disable the background
         // however, no delay when turning it back on
-        (self.old_lcd_control | self.lcd_control).contains(LcdControl::BG_AND_WINDOW_ENABLE)
+        (self.lcd_controls.get_by_age(1) | self.lcd_controls.get_by_age(0))
+            .contains(LcdControl::BG_AND_WINDOW_ENABLE)
     }
 }
 
@@ -183,7 +209,8 @@ impl PpuState<Cgb> {
     }
 
     pub fn is_background_enabled(&self) -> bool {
-        self.old_old_lcd_control
+        self.lcd_controls
+            .get_by_age(2)
             .contains(LcdControl::BG_AND_WINDOW_ENABLE)
     }
 }
@@ -191,18 +218,23 @@ impl PpuState<Cgb> {
 impl<M: Model> PpuState<M> {
     pub fn refresh_old(&mut self) {
         self.old_bgp = self.bgp;
-        self.old_old_lcd_control = self.old_lcd_control;
-        self.old_lcd_control = self.lcd_control;
+        self.lcd_controls.tick();
         self.old_old_wx = self.old_wx;
         self.old_wx = self.wx;
     }
 
     pub fn is_obj_enabled(&self) -> bool {
-        self.old_lcd_control.contains(LcdControl::OBJ_ENABLE)
+        self.lcd_controls
+            .get_by_age(1)
+            .contains(LcdControl::OBJ_ENABLE)
     }
 
     pub fn get_bg_tile_map_address(&self) -> u16 {
-        if self.old_lcd_control.contains(LcdControl::BG_TILE_MAP) {
+        if self
+            .lcd_controls
+            .get_by_age(1)
+            .contains(LcdControl::BG_TILE_MAP)
+        {
             0x9c00
         } else {
             0x9800
@@ -211,12 +243,17 @@ impl<M: Model> PpuState<M> {
 
     pub fn is_signed_addressing(&self) -> bool {
         !self
-            .old_lcd_control
+            .lcd_controls
+            .get_by_age(1)
             .contains(LcdControl::BG_AND_WINDOW_TILES)
     }
 
     pub fn get_window_tile_map_address(&self) -> u16 {
-        if self.old_lcd_control.contains(LcdControl::WINDOW_TILE_MAP) {
+        if self
+            .lcd_controls
+            .get_by_age(1)
+            .contains(LcdControl::WINDOW_TILE_MAP)
+        {
             0x9c00
         } else {
             0x9800
@@ -435,7 +472,10 @@ impl<M: Model> Ppu<M> {
         }
     }
     pub fn is_ppu_enabled(&self) -> bool {
-        self.state.lcd_control.contains(LcdControl::LCD_PPU_ENABLE)
+        self.state
+            .lcd_controls
+            .get_by_age(0)
+            .contains(LcdControl::LCD_PPU_ENABLE)
     }
     pub fn get_wx(&self) -> u8 {
         self.state.wx
@@ -463,7 +503,11 @@ impl<M: Model> Ppu<M> {
     }
     pub fn set_lcd_control(&mut self, new_control: LcdControl) {
         // if on -> off && not vblank
-        if self.state.lcd_control.contains(LcdControl::LCD_PPU_ENABLE)
+        if self
+            .state
+            .lcd_controls
+            .get_by_age(0)
+            .contains(LcdControl::LCD_PPU_ENABLE)
             && !new_control.contains(LcdControl::LCD_PPU_ENABLE)
             && !matches!(self.step, PpuStep::VerticalBlankScanline { .. })
         {
@@ -471,16 +515,20 @@ impl<M: Model> Ppu<M> {
             log::warn!("LCD turned off outside of VBLANK (may damage hardware irl)")
         }
         // if off -> on
-        if !self.state.lcd_control.contains(LcdControl::LCD_PPU_ENABLE)
+        if !self
+            .state
+            .lcd_controls
+            .get_by_age(0)
+            .contains(LcdControl::LCD_PPU_ENABLE)
             && new_control.contains(LcdControl::LCD_PPU_ENABLE)
         {
             self.step = Default::default();
         }
-        self.state.lcd_control = new_control;
+        self.state.lcd_controls.add(new_control);
     }
 
     pub fn get_lcd_control(&self) -> LcdControl {
-        self.state.lcd_control
+        self.state.lcd_controls.get_by_age(0)
     }
 
     #[must_use]
@@ -528,7 +576,11 @@ impl<M: Model> Ppu<M> {
                     .copied()
                     .map(Sprite::from)
                     .filter(|obj| {
-                        let is_big = self.state.lcd_control.contains(LcdControl::OBJ_SIZE);
+                        let is_big = self
+                            .state
+                            .lcd_controls
+                            .get_by_age(0)
+                            .contains(LcdControl::OBJ_SIZE);
                         obj.y <= *ly + 16 && *ly + 16 < (obj.y + if is_big { 16 } else { 8 })
                     })
                     .take(10)
@@ -677,7 +729,11 @@ impl<M: Model> Ppu<M> {
             | PpuStep::Drawing { window_y, ly, .. }
             | PpuStep::HorizontalBlank { window_y, ly, .. }
                 if window_y.is_none()
-                    && self.state.lcd_control.contains(LcdControl::WINDOW_ENABLE)
+                    && self
+                        .state
+                        .lcd_controls
+                        .get_by_age(0)
+                        .contains(LcdControl::WINDOW_ENABLE)
                     && *ly == self.state.wy =>
             {
                 *window_y = Some(0);
