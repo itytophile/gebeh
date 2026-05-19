@@ -3,6 +3,7 @@ use std::{fs::File, io::BufReader};
 use gebeh::InstantRtc;
 use gebeh_core::{Cgb, Emulator, EmulatorExt, HEIGHT, WIDTH};
 use gebeh_front_helper::get_mbc;
+use png::ColorType;
 
 fn mealybug(name: &str) {
     mealybug_inner(
@@ -16,21 +17,30 @@ fn mealybug_inner(rom: &str, expected: &str) {
 
     // convert to RGB 888
     decoder.set_transformations(png::Transformations::EXPAND);
-
     let mut reader = decoder.read_info().unwrap();
     let mut buf = vec![0; reader.output_buffer_size().unwrap()];
     reader.next_frame(&mut buf).unwrap();
-    let buf: Vec<u16> = buf
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|[r, g, b]| {
-            let r = u16::from(r >> 3);
-            let g = u16::from(g >> 3);
-            let b = u16::from(b >> 3);
-            r | (g << 5) | (b << 10)
-        })
-        .collect();
+    let buf: Vec<u16> = if reader.output_color_type().0 == ColorType::Grayscale {
+        buf.into_iter()
+            .map(|gray| {
+                let r = u16::from(gray >> 3);
+                let g = u16::from(gray >> 3);
+                let b = u16::from(gray >> 3);
+                r | (g << 5) | (b << 10)
+            })
+            .collect()
+    } else {
+        buf.as_chunks::<3>()
+            .0
+            .iter()
+            .map(|[r, g, b]| {
+                let r = u16::from(r >> 3);
+                let g = u16::from(g >> 3);
+                let b = u16::from(b >> 3);
+                r | (g << 5) | (b << 10)
+            })
+            .collect()
+    };
     let rom = std::fs::read(rom).unwrap();
     let rom = rom.as_slice();
     let (_, mut mbc) = get_mbc(rom, InstantRtc::default()).unwrap();
