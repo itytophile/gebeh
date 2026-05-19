@@ -75,7 +75,6 @@ fn m3_lcdc_bg_en_change_cgb() {
     mealybug("m3_lcdc_bg_en_change");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_bg_en_change2_cgb() {
     mealybug("m3_lcdc_bg_en_change2");
