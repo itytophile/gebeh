@@ -192,7 +192,7 @@ impl CgbSpriteFetcher {
                     obj,
                     ppu_state
                         .lcd_controls
-                        .get_by_age(2)
+                        .get_by_age(3)
                         .contains(LcdControl::OBJ_SIZE),
                     vram_bank,
                     ly,
@@ -234,7 +234,7 @@ impl CgbSpriteFetcher {
                         obj,
                         ppu_state
                             .lcd_controls
-                            .get_by_age(2)
+                            .get_by_age(3)
                             .contains(LcdControl::OBJ_SIZE),
                         vram_bank,
                         ly,
