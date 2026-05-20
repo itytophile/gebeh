@@ -270,11 +270,10 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_bg_tile_map_address(),
                 ppu_state.get_scrolling(),
                 ly,
-                ppu_state.is_signed_addressing(),
             );
 
             if let CgbBackgroundFetcherStep::Ready { .. } = self.background_pixel_fetcher.step {
@@ -332,12 +331,11 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_window_tile_map_address(),
                 Scrolling::default(),
                 // - 1 because we increment it at window initialization
                 window_y.wrapping_sub(1),
-                ppu_state.is_signed_addressing(),
             );
             // according to mealybug, when the window is disabled, we have to wait for the fetch to end
             // before disabling the window for real
@@ -356,11 +354,10 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_bg_tile_map_address(),
                 ppu_state.get_scrolling(),
                 ly,
-                ppu_state.is_signed_addressing(),
             );
         }
 
