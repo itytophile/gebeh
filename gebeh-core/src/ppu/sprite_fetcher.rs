@@ -88,7 +88,7 @@ impl SpriteFetcher {
         *self = match *self {
             FetchingTileLow { delay: 3 } => FetchingTileHigh {
                 one_dot_delay: false,
-                tile_low: get_object_tile_line(obj, lcd_control, vram_bank, ly)[0],
+                tile_low: get_object_tile_line(obj, lcd_control.contains(LcdControl::OBJ_SIZE), vram_bank, ly)[0],
             },
             FetchingTileLow { delay } => FetchingTileLow { delay: delay + 1 },
             FetchingTileHigh {
@@ -106,7 +106,7 @@ impl SpriteFetcher {
                 // can be changed between fetches (don't know if it works exactly like this)
                 Ready([
                     tile_low,
-                    get_object_tile_line(obj, lcd_control, vram_bank, ly)[1],
+                    get_object_tile_line(obj, lcd_control.contains(LcdControl::OBJ_SIZE), vram_bank, ly)[1],
                 ])
             }
             Ready(_) => unreachable!(),
@@ -190,7 +190,10 @@ impl CgbSpriteFetcher {
                 one_dot_delay: false,
                 tile_low: get_object_tile_line(
                     obj,
-                    ppu_state.lcd_controls.get_by_age(0),
+                    ppu_state
+                        .lcd_controls
+                        .get_by_age(2)
+                        .contains(LcdControl::OBJ_SIZE),
                     vram_bank,
                     ly,
                 )[0],
@@ -227,8 +230,15 @@ impl CgbSpriteFetcher {
                 // can be changed between fetches (don't know if it works exactly like this)
                 Ready([
                     tile_low,
-                    get_object_tile_line(obj, ppu_state.lcd_controls.get_by_age(0), vram_bank, ly)
-                        [1],
+                    get_object_tile_line(
+                        obj,
+                        ppu_state
+                            .lcd_controls
+                            .get_by_age(2)
+                            .contains(LcdControl::OBJ_SIZE),
+                        vram_bank,
+                        ly,
+                    )[1],
                 ])
             }
             Ready(_) => unreachable!(),
@@ -239,11 +249,10 @@ impl CgbSpriteFetcher {
 #[must_use]
 fn get_object_tile_line(
     obj: &Sprite,
-    lcd_control: LcdControl,
+    is_big: bool,
     vram_bank: &[u8; VRAM_BANK_SIZE],
     ly: u8,
 ) -> [u8; 2] {
-    let is_big = lcd_control.contains(LcdControl::OBJ_SIZE);
     let y_flip = obj.attributes.contains(TileAttributes::Y_FLIP);
     let tile_index = (obj.tile_index & if is_big { 0xfe } else { 0xff })
         + (is_big && (ly + 8 >= obj.y) != y_flip) as u8;
