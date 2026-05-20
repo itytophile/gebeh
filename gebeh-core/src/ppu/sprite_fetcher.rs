@@ -88,7 +88,12 @@ impl SpriteFetcher {
         *self = match *self {
             FetchingTileLow { delay: 3 } => FetchingTileHigh {
                 one_dot_delay: false,
-                tile_low: get_object_tile_line(obj, lcd_control.contains(LcdControl::OBJ_SIZE), vram_bank, ly)[0],
+                tile_low: get_object_tile_line(
+                    obj,
+                    lcd_control.contains(LcdControl::OBJ_SIZE),
+                    vram_bank,
+                    ly,
+                )[0],
             },
             FetchingTileLow { delay } => FetchingTileLow { delay: delay + 1 },
             FetchingTileHigh {
@@ -106,7 +111,12 @@ impl SpriteFetcher {
                 // can be changed between fetches (don't know if it works exactly like this)
                 Ready([
                     tile_low,
-                    get_object_tile_line(obj, lcd_control.contains(LcdControl::OBJ_SIZE), vram_bank, ly)[1],
+                    get_object_tile_line(
+                        obj,
+                        lcd_control.contains(LcdControl::OBJ_SIZE),
+                        vram_bank,
+                        ly,
+                    )[1],
                 ])
             }
             Ready(_) => unreachable!(),
