@@ -69,6 +69,7 @@ impl SpriteFetcher {
 
         if is_obj_canceled {
             objects.pop();
+            *self = FetchingTileLow { delay: 0 };
             return;
         }
 
@@ -167,17 +168,7 @@ impl CgbSpriteFetcher {
             return;
         }
 
-        let is_obj_canceled = !ppu_state
-            .lcd_controls
-            .get_by_age(0)
-            .contains(LcdControl::OBJ_ENABLE);
-
-        rendering_state.is_shifting = is_obj_canceled;
-
-        if is_obj_canceled {
-            objects.pop();
-            return;
-        }
+        rendering_state.is_shifting = false;
 
         // stop if background fifo empty to not begin the fetch before the end of the dummy fetch
         if !rendering_state.is_sprite_fetching_enable || fifos.is_background_empty() {
@@ -204,7 +195,23 @@ impl CgbSpriteFetcher {
                     ly,
                 )[0],
             },
-            FetchingTileLow { delay } => FetchingTileLow { delay: delay + 1 },
+            FetchingTileLow { delay } => {
+                if delay == 0
+                    && !ppu_state
+                        .lcd_controls
+                        .get_by_age(1)
+                        .contains(LcdControl::OBJ_ENABLE)
+                {
+                    // object fetch canceled
+                    // different on cgb because I don't pass a mealybug test
+                    // Trying things at random here
+                    objects.pop();
+                    rendering_state.is_shifting = true;
+                    FetchingTileLow { delay: 0 }
+                } else {
+                    FetchingTileLow { delay: delay + 1 }
+                }
+            }
             FetchingTileHigh {
                 one_dot_delay: false,
                 tile_low,

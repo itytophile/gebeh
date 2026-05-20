@@ -213,6 +213,12 @@ impl PpuState<Dmg> {
             0x9800
         }
     }
+
+    pub fn is_obj_enabled(&self) -> bool {
+        self.lcd_controls
+            .get_by_age(1)
+            .contains(LcdControl::OBJ_ENABLE)
+    }
 }
 
 impl PpuState<Cgb> {
@@ -237,6 +243,12 @@ impl PpuState<Cgb> {
             0x9800
         }
     }
+
+    pub fn is_obj_enabled(&self) -> bool {
+        self.lcd_controls
+            .get_by_age(2)
+            .contains(LcdControl::OBJ_ENABLE)
+    }
 }
 
 impl<M: Model> PpuState<M> {
@@ -245,12 +257,6 @@ impl<M: Model> PpuState<M> {
         self.lcd_controls.tick();
         self.old_old_wx = self.old_wx;
         self.old_wx = self.wx;
-    }
-
-    pub fn is_obj_enabled(&self) -> bool {
-        self.lcd_controls
-            .get_by_age(1)
-            .contains(LcdControl::OBJ_ENABLE)
     }
 
     pub fn is_signed_addressing(&self) -> bool {
