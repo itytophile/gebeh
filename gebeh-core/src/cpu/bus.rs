@@ -72,6 +72,16 @@ impl<M: Model> Cpu<M> {
         peripherals: &mut Peripherals<impl Mbc + ?Sized, impl Model>,
         _: u64,
     ) {
+        macro_rules! cgb_guard {
+            () => {
+                if peripherals.ppu.get_dmg_mode().is_dmg_compatible()
+                    && self.boot_rom_mapping_control
+                {
+                    return;
+                }
+            };
+        }
+
         match index {
             0..VIDEO_RAM => peripherals.mbc.write(index, value),
             VIDEO_RAM..EXTERNAL_RAM => peripherals.ppu.write_vram(index - VIDEO_RAM, value),
@@ -121,55 +131,60 @@ impl<M: Model> Cpu<M> {
                     .get_dmg_mode_mut()
                     .write_compatibility_mode(value)
             }
-            SPEED => self.speed_switch.write_value(value),
+            SPEED => {
+                cgb_guard!();
+                self.speed_switch.write_value(value)
+            }
             0xff4e => {}
-            VRAM_BANK => peripherals.ppu.get_vram_mut().write_bank(value),
+            VRAM_BANK => {
+                cgb_guard!();
+                peripherals.ppu.get_vram_mut().write_bank(value)
+            }
             BOOT_ROM_MAPPING_CONTROL => self.boot_rom_mapping_control |= value != 0,
-            HDMA_SOURCE_HIGH => peripherals.hdma.write_source_address_high(value),
-            HDMA_SOURCE_LOW => peripherals.hdma.write_source_address_low(value),
-            HDMA_DESTINATION_HIGH => peripherals.hdma.write_destination_address_high(value),
-            HDMA_DESTINATION_LOW => peripherals.hdma.write_destination_address_low(value),
-            HDMA_LENGTH_AND_MODE => peripherals.hdma.write_length_mode_start(value),
+            HDMA_SOURCE_HIGH => {
+                cgb_guard!();
+                peripherals.hdma.write_source_address_high(value)
+            }
+            HDMA_SOURCE_LOW => {
+                cgb_guard!();
+                peripherals.hdma.write_source_address_low(value)
+            }
+            HDMA_DESTINATION_HIGH => {
+                cgb_guard!();
+                peripherals.hdma.write_destination_address_high(value)
+            }
+            HDMA_DESTINATION_LOW => {
+                cgb_guard!();
+                peripherals.hdma.write_destination_address_low(value)
+            }
+            HDMA_LENGTH_AND_MODE => {
+                cgb_guard!();
+                peripherals.hdma.write_length_mode_start(value)
+            }
             0xff56..BCPS_BGPI => {}
             BCPS_BGPI => {
-                if peripherals.ppu.get_dmg_mode().is_dmg_compatible()
-                    && self.boot_rom_mapping_control
-                {
-                    return;
-                }
+                cgb_guard!();
                 peripherals
                     .ppu
                     .get_color_palettes_mut()
                     .write_background_spec(value)
             }
             BCPD_BGPD => {
-                if peripherals.ppu.get_dmg_mode().is_dmg_compatible()
-                    && self.boot_rom_mapping_control
-                {
-                    return;
-                }
+                cgb_guard!();
                 peripherals
                     .ppu
                     .get_color_palettes_mut()
                     .write_background_data(value)
             }
             OCPS_OGPI => {
-                if peripherals.ppu.get_dmg_mode().is_dmg_compatible()
-                    && self.boot_rom_mapping_control
-                {
-                    return;
-                }
+                cgb_guard!();
                 peripherals
                     .ppu
                     .get_color_palettes_mut()
                     .write_obj_spec(value)
             }
             OCPD_OGPD => {
-                if peripherals.ppu.get_dmg_mode().is_dmg_compatible()
-                    && self.boot_rom_mapping_control
-                {
-                    return;
-                }
+                cgb_guard!();
                 peripherals
                     .ppu
                     .get_color_palettes_mut()
@@ -185,7 +200,10 @@ impl<M: Model> Cpu<M> {
                     .write_priority_mode(value)
             }
             0xff6d..WRAM_BANK => {}
-            WRAM_BANK => peripherals.wram.write_bank(value),
+            WRAM_BANK => {
+                cgb_guard!();
+                peripherals.wram.write_bank(value)
+            }
             0xff71..HRAM => {}
             HRAM..INTERRUPT_ENABLE => self.hram[usize::from(index - HRAM)] = value,
             INTERRUPT_ENABLE => self.interrupt_enable = Interrupts::from_bits_retain(value),

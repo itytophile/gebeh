@@ -1,7 +1,8 @@
 use crate::{
+    Cgb,
     addresses::VIDEO_RAM,
     ppu::{
-        Scrolling, TILE_LENGTH, Tile, TileAttributes, TileVram,
+        PpuState, Scrolling, TILE_LENGTH, Tile, TileAttributes, TileVram,
         fifos::{CgbFifos, DmgFifos},
         renderer::RenderingState,
         vram::VRAM_BANK_SIZE,
@@ -183,11 +184,10 @@ impl CgbBackgroundFetcher {
         &mut self,
         rendering_state: &mut RenderingState,
         fifos: &mut CgbFifos,
-        vram_banks: &[[u8; VRAM_BANK_SIZE]; 2],
+        ppu_state: &PpuState<Cgb>,
         tile_map_address: u16,
         scrolling: Scrolling,
         y: u8,
-        is_signed_addressing: bool,
     ) {
         use CgbBackgroundFetcherStep::*;
         if let Ready {
@@ -221,8 +221,10 @@ impl CgbBackgroundFetcher {
                     + 32 * u16::from(y.wrapping_add(scy) / 8); // don't simplify 32 / 8 to 4
                 let address = usize::from(address - VIDEO_RAM);
                 FetchingTileLow {
-                    tile_index: vram_banks[0][address],
-                    attribute: TileAttributes::from_bits_retain(vram_banks[1][address]),
+                    tile_index: ppu_state.video_ram.get_inner()[0][address],
+                    attribute: TileAttributes::from_bits_retain(
+                        ppu_state.video_ram.get_inner()[1][address],
+                    ),
                     scy: None,
                 }
             }
@@ -241,11 +243,12 @@ impl CgbBackgroundFetcher {
                 scy: Some(scy),
             } => {
                 let tile = get_bg_win_tile(
-                    vram_banks[usize::from(attribute.contains(TileAttributes::CGB_BANK))][..0x1800]
+                    ppu_state.video_ram.get_inner()
+                        [usize::from(attribute.contains(TileAttributes::CGB_BANK))][..0x1800]
                         .try_into()
                         .unwrap(),
                     tile_index,
-                    is_signed_addressing,
+                    ppu_state.is_signed_addressing(),
                 );
                 let line = (usize::from(y) + usize::from(scy)) % 8;
                 let line = if attribute.contains(TileAttributes::Y_FLIP) {
@@ -280,11 +283,12 @@ impl CgbBackgroundFetcher {
                 // sprite fetcher can start fetching one cycle before the end of background fetching
                 rendering_state.is_sprite_fetching_enable = true;
                 let tile = get_bg_win_tile(
-                    vram_banks[usize::from(attribute.contains(TileAttributes::CGB_BANK))][..0x1800]
+                    ppu_state.video_ram.get_inner()
+                        [usize::from(attribute.contains(TileAttributes::CGB_BANK))][..0x1800]
                         .try_into()
                         .unwrap(),
                     tile_index,
-                    is_signed_addressing,
+                    ppu_state.is_signed_addressing(),
                 );
                 self.x += 1;
                 let line = (usize::from(y) + usize::from(scy)) % 8;

@@ -3,6 +3,7 @@ use std::{fs::File, io::BufReader};
 use gebeh::InstantRtc;
 use gebeh_core::{Cgb, Emulator, EmulatorExt, HEIGHT, WIDTH};
 use gebeh_front_helper::get_mbc;
+use png::ColorType;
 
 fn mealybug(name: &str) {
     mealybug_inner(
@@ -16,21 +17,30 @@ fn mealybug_inner(rom: &str, expected: &str) {
 
     // convert to RGB 888
     decoder.set_transformations(png::Transformations::EXPAND);
-
     let mut reader = decoder.read_info().unwrap();
     let mut buf = vec![0; reader.output_buffer_size().unwrap()];
     reader.next_frame(&mut buf).unwrap();
-    let buf: Vec<u16> = buf
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .map(|[r, g, b]| {
-            let r = u16::from(r >> 3);
-            let g = u16::from(g >> 3);
-            let b = u16::from(b >> 3);
-            r | (g << 5) | (b << 10)
-        })
-        .collect();
+    let buf: Vec<u16> = if reader.output_color_type().0 == ColorType::Grayscale {
+        buf.into_iter()
+            .map(|gray| {
+                let r = u16::from(gray >> 3);
+                let g = u16::from(gray >> 3);
+                let b = u16::from(gray >> 3);
+                r | (g << 5) | (b << 10)
+            })
+            .collect()
+    } else {
+        buf.as_chunks::<3>()
+            .0
+            .iter()
+            .map(|[r, g, b]| {
+                let r = u16::from(r >> 3);
+                let g = u16::from(g >> 3);
+                let b = u16::from(b >> 3);
+                r | (g << 5) | (b << 10)
+            })
+            .collect()
+    };
     let rom = std::fs::read(rom).unwrap();
     let rom = rom.as_slice();
     let (_, mut mbc) = get_mbc(rom, InstantRtc::default()).unwrap();
@@ -75,43 +85,36 @@ fn m3_lcdc_bg_en_change_cgb() {
     mealybug("m3_lcdc_bg_en_change");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_bg_en_change2_cgb() {
     mealybug("m3_lcdc_bg_en_change2");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_bg_map_change_cgb() {
     mealybug("m3_lcdc_bg_map_change");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_bg_map_change2_cgb() {
     mealybug("m3_lcdc_bg_map_change2");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_obj_en_change_cgb() {
     mealybug("m3_lcdc_bg_map_change");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_obj_en_change_variant_cgb() {
     mealybug("m3_lcdc_obj_en_change_variant");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_obj_size_change_cgb() {
     mealybug("m3_lcdc_obj_size_change");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_obj_size_change_scx_cgb() {
     mealybug("m3_lcdc_obj_size_change_scx");
@@ -141,7 +144,6 @@ fn m3_lcdc_tile_sel_win_change2_cgb() {
     mealybug("m3_lcdc_tile_sel_win_change2");
 }
 
-#[ignore]
 #[test]
 fn m3_lcdc_win_en_change_multiple_cgb() {
     mealybug("m3_lcdc_win_en_change_multiple");
@@ -183,7 +185,6 @@ fn m3_scx_high_5_bits_change2_cgb() {
     mealybug("m3_scx_high_5_bits_change2");
 }
 
-#[ignore]
 #[test]
 fn m3_scx_low_3_bits_cgb() {
     mealybug("m3_scx_low_3_bits");
@@ -201,13 +202,11 @@ fn m3_scy_change2_cgb() {
     mealybug("m3_scy_change2");
 }
 
-#[ignore]
 #[test]
 fn m3_window_timing_cgb() {
     mealybug("m3_window_timing");
 }
 
-#[ignore]
 #[test]
 fn m3_window_timing_wx_0_cgb() {
     mealybug("m3_window_timing_wx_0");

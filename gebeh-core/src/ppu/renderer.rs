@@ -103,13 +103,14 @@ impl DmgRenderer {
 
         // yes can be triggered multiple times if wx changes during the same scanline
         if ppu_state
-            .old_lcd_control
+            .lcd_controls
+            .get_by_age(1)
             .contains(LcdControl::WINDOW_ENABLE)
             && (cursor == i16::from(ppu_state.old_old_wx.saturating_add(1))
                 // strange race condition showed by mealybug and my Game Boy Pocket
                 || (cursor == i16::from(ppu_state.old_old_wx.saturating_add(2))
                     && !ppu_state
-                        .old_old_lcd_control
+                        .lcd_controls.get_by_age(2)
                         .contains(LcdControl::WINDOW_ENABLE)))
             && let Some(window_y) = window_y
             && Some(ppu_state.old_old_wx) != *saved_wx
@@ -155,7 +156,10 @@ impl DmgRenderer {
                 self.background_pixel_fetcher.step,
                 // yeah it works with this step, don't know why
                 BackgroundFetcherStep::FetchingTileIndex { .. }
-            ) && !ppu_state.lcd_control.contains(LcdControl::WINDOW_ENABLE)
+            ) && !ppu_state
+                .lcd_controls
+                .get_by_age(0)
+                .contains(LcdControl::WINDOW_ENABLE)
             {
                 *saved_wx = None;
             }
@@ -176,7 +180,7 @@ impl DmgRenderer {
             &mut self.rendering_state,
             &mut self.fifos,
             &mut self.objects,
-            ppu_state.lcd_control,
+            ppu_state.lcd_controls.get_by_age(0),
             ppu_state.video_ram.get_inner(),
             ly,
         );
@@ -266,11 +270,10 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_bg_tile_map_address(),
                 ppu_state.get_scrolling(),
                 ly,
-                ppu_state.is_signed_addressing(),
             );
 
             if let CgbBackgroundFetcherStep::Ready { .. } = self.background_pixel_fetcher.step {
@@ -291,13 +294,14 @@ impl CgbRenderer {
 
         // yes can be triggered multiple times if wx changes during the same scanline
         if ppu_state
-            .old_lcd_control
+            .lcd_controls
+            .get_by_age(1)
             .contains(LcdControl::WINDOW_ENABLE)
             && (cursor == i16::from(ppu_state.old_old_wx.saturating_add(1))
                 // strange race condition showed by mealybug and my Game Boy Pocket
                 || (cursor == i16::from(ppu_state.old_old_wx.saturating_add(2))
                     && !ppu_state
-                        .old_old_lcd_control
+                        .lcd_controls.get_by_age(2)
                         .contains(LcdControl::WINDOW_ENABLE)))
             && let Some(window_y) = window_y
             && Some(ppu_state.old_old_wx) != *saved_wx
@@ -327,12 +331,11 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_window_tile_map_address(),
                 Scrolling::default(),
                 // - 1 because we increment it at window initialization
                 window_y.wrapping_sub(1),
-                ppu_state.is_signed_addressing(),
             );
             // according to mealybug, when the window is disabled, we have to wait for the fetch to end
             // before disabling the window for real
@@ -340,7 +343,10 @@ impl CgbRenderer {
                 self.background_pixel_fetcher.step,
                 // yeah it works with this step, don't know why
                 CgbBackgroundFetcherStep::FetchingTileIndex { .. }
-            ) && !ppu_state.lcd_control.contains(LcdControl::WINDOW_ENABLE)
+            ) && !ppu_state
+                .lcd_controls
+                .get_by_age(0)
+                .contains(LcdControl::WINDOW_ENABLE)
             {
                 *saved_wx = None;
             }
@@ -348,11 +354,10 @@ impl CgbRenderer {
             self.background_pixel_fetcher.execute(
                 &mut self.rendering_state,
                 &mut self.fifos,
-                ppu_state.video_ram.get_inner(),
+                ppu_state,
                 ppu_state.get_bg_tile_map_address(),
                 ppu_state.get_scrolling(),
                 ly,
-                ppu_state.is_signed_addressing(),
             );
         }
 
@@ -428,7 +433,7 @@ mod tests {
     use crate::{
         Dmg, WIDTH,
         ppu::{
-            LcdControl, PpuState, Sprite, TileAttributes, renderer::DmgRenderer,
+            DelayQueue, LcdControl, PpuState, Sprite, TileAttributes, renderer::DmgRenderer,
             scanline::ScanlineBuilder,
         },
     };
@@ -471,8 +476,14 @@ mod tests {
                     Some(0),
                     Default::default(),
                     &PpuState {
-                        lcd_control: LcdControl::WINDOW_ENABLE,
-                        old_lcd_control: LcdControl::WINDOW_ENABLE,
+                        lcd_controls: DelayQueue {
+                            buffer: [
+                                LcdControl::WINDOW_ENABLE,
+                                LcdControl::WINDOW_ENABLE,
+                                LcdControl::empty(),
+                                LcdControl::empty()
+                            ]
+                        },
                         wx,
                         old_wx: wx,
                         ..Default::default()
@@ -490,7 +501,14 @@ mod tests {
                 Some(0),
                 Default::default(),
                 &PpuState {
-                    lcd_control: LcdControl::WINDOW_ENABLE,
+                    lcd_controls: DelayQueue {
+                        buffer: [
+                            LcdControl::WINDOW_ENABLE,
+                            LcdControl::empty(),
+                            LcdControl::empty(),
+                            LcdControl::empty()
+                        ]
+                    },
                     wx: 167,
                     old_wx: 167,
                     ..Default::default()
@@ -517,7 +535,14 @@ mod tests {
                 None,
                 objects,
                 &PpuState {
-                    lcd_control: LcdControl::OBJ_ENABLE,
+                    lcd_controls: DelayQueue {
+                        buffer: [
+                            LcdControl::OBJ_ENABLE,
+                            LcdControl::empty(),
+                            LcdControl::empty(),
+                            LcdControl::empty()
+                        ]
+                    },
                     ..Default::default()
                 },
                 0
