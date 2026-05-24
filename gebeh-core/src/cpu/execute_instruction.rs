@@ -480,12 +480,10 @@ impl<M: Model> Cpu<M> {
             }
             NoRead(LdSpHl) => self.sp = self.get_16bit_register(Register16Bit::HL),
             NoRead(Rlca) => {
-                let a = self.a;
-                let carry = a >> 7;
-                self.a = (a << 1) | carry;
+                self.a = self.a.rotate_left(1);
                 let flags = &mut self.f;
                 flags.remove(Flags::Z | Flags::N | Flags::H);
-                flags.set(Flags::C, carry == 1);
+                flags.set(Flags::C, self.a & 1 != 0);
             }
             NoRead(Stop) => {
                 // let's ignore the stop mode
